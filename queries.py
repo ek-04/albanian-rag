@@ -1,0 +1,17 @@
+QUERIES = [
+    ("Kush ishte pashai i Janinës?", ["Ali Pashë Tepelena"]),
+    ("Kush ishte Dedë Gjo Luli?", ["Dedë Gjo Luli"]),
+    ("Ku lindi Luigj Gurakuqi?", ["Luigj Gurakuqi"]),
+    ("Çfarë është loja?", ["Loja"]),
+    ("Kush ishte Thanas Qerama?", ["Thanas Qerama"]),
+    ("Çfarë është Dhjetori?", ["Dhjetori"]),
+    ("Çfarë është Nëntori?", ["Nëntori"]),
+    ("Çfarë është Tetori?", ["Tetori"]),
+    ("Çfarë është Shtatori?", ["Shtatori"]),
+    ("Çfarë është gjuha esperanto?", ["Gjuha esperanto"]),
+    ("Çfarë është Burgu i Mërgimit?", ["Burgu i Mërgimit"]),
+    ("Çfarë është astronomia?", ["Astronomia"]),
+    ("Çfarë është Janari?", ["Janari"]),
+    ("Çfarë është Gushti?", ["Gushti"]),
+    ("Çfarë është Prilli?", ["Prilli"]),
+]
