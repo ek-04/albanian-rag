@@ -1,4 +1,6 @@
+import os
 import time
+import requests
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
 from opensearchpy import OpenSearch
@@ -108,3 +110,89 @@ async function go(){
 @app.get("/", response_class=HTMLResponse)
 def home():
     return PAGE
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+
+def ask_llm(question, passages):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not set in this terminal")
+    context = "\n\n".join(
+        f"[{i + 1}] {p['title']}: {p['text']}" for i, p in enumerate(passages)
+    )
+    prompt = (
+        "Ti je asistent qe pergjigjet ne shqip. Pergjigju pyetjes vetem "
+        "me informacionin nga pasazhet me poshte. Pas cdo fakti shkruaj "
+        "numrin e burimit ne kllapa katrore, p.sh. [1]. Nese pergjigjja "
+        "nuk gjendet ne pasazhe, thuaj qarte se nuk e di.\n\n"
+        f"PASAZHET:\n{context}\n\nPYETJA: {question}\n\nPERGJIGJJA:"
+    )
+    GEMINI_MODELS = [m for m in [
+    os.environ.get("GEMINI_MODEL"),
+    "gemini-flash-latest",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
+] if m]
+
+
+def ask_llm(question, passages):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not set in this terminal")
+    context = "\n\n".join(
+        f"[{i + 1}] {p['title']}: {p['text']}" for i, p in enumerate(passages)
+    )
+    prompt = (
+        "Ti je asistent qe pergjigjet ne shqip. Pergjigju pyetjes vetem "
+        "me informacionin nga pasazhet me poshte. Pas cdo fakti shkruaj "
+        "numrin e burimit ne kllapa katrore, p.sh. [1]. Nese pergjigjja "
+        "nuk gjendet ne pasazhe, thuaj qarte se nuk e di.\n\n"
+        f"PASAZHET:\n{context}\n\nPYETJA: {question}\n\nPERGJIGJJA:"
+    )
+    last_error = "no model tried"
+    for model_name in GEMINI_MODELS:
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+               f"{model_name}:generateContent")
+        for attempt in range(2):
+            try:
+                r = requests.post(
+                    url,
+                    headers={"x-goog-api-key": key,
+                             "Content-Type": "application/json"},
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    timeout=60,
+                )
+            except requests.RequestException as e:
+                last_error = f"{model_name}: {e}"
+                continue
+            if r.status_code in (429, 500, 503):
+                last_error = f"{model_name}: HTTP {r.status_code}"
+                time.sleep(2)
+                continue
+            if r.status_code != 200:
+                last_error = f"{model_name}: HTTP {r.status_code}"
+                break
+            text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return text, model_name
+    raise RuntimeError("All models failed. Last error: " + last_error)
+
+
+@app.get("/ask")
+def ask(q: str, k: int = 5):
+    t0 = time.perf_counter()
+    hits = hybrid(q, k)
+    passages = [h["_source"] for h in hits]
+    sources = [{"n": i + 1, "title": p["title"], "url": p["url"]}
+               for i, p in enumerate(passages)]
+    try:
+        answer, model_used = ask_llm(q, passages)
+    except Exception as e:
+        return {"query": q, "error": str(e), "sources": sources}
+    return {
+        "query": q,
+        "answer": answer,
+        "model": model_used,
+        "sources": sources,
+        "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+    }
